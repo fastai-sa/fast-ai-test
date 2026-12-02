@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -6,50 +7,216 @@
 <title>FAST AI</title>
 <style>
 body {
-  background: #101010;
+  background: #111;
   color: white;
   font-family: Arial, sans-serif;
   text-align: center;
-  padding: 30px;
+  padding: 24px;
+}
+main {
+  max-width: 450px;
+  margin: 40px auto;
 }
 h1 {
   color: #ff7900;
-  font-size: 42px;
+  font-size: 48px;
+}
+input, button {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 16px;
+  margin: 8px 0;
+  border-radius: 12px;
+  font-size: 16px;
+}
+input {
+  background: #222;
+  color: white;
+  border: 1px solid #555;
 }
 button {
   background: #ff7900;
   color: black;
-  padding: 16px;
   border: none;
-  border-radius: 12px;
-  width: 100%;
-  font-size: 18px;
   font-weight: bold;
 }
+button:disabled {
+  opacity: 0.5;
+}
 #result {
-  margin-top: 25px;
   color: #55dd88;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.8;
 }
 </style>
 </head>
 <body>
-
+<main>
 <h1>FAST AI</h1>
 <h2>نظام النقل الذكي</h2>
-<p>واجهة الاختبار التقنية</p>
+<p>اختبار الاتصال الحقيقي</p>
 
-<button onclick="test()">
-اختبار تشغيل النظام
+<form id="loginForm">
+<input id="email" type="email"
+placeholder="البريد الإلكتروني للمدير"
+autocomplete="username" required>
+
+<input id="password" type="password"
+placeholder="كلمة المرور"
+autocomplete="current-password" required>
+
+<button id="loginButton" type="submit">
+تسجيل الدخول
+</button>
+</form>
+
+<div id="controls" hidden>
+<button id="routeButton">
+اختبار المسافة ومدة الرحلة
 </button>
 
-<p id="result"></p>
+<button id="logoutButton">
+تسجيل الخروج
+</button>
+</div>
 
-<script>
-function test() {
-  document.getElementById("result").textContent =
-    "تم تشغيل واجهة الاختبار بنجاح";
+<p id="result" role="status"></p>
+</main>
+
+<script type="module">
+import { createClient } from
+'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+const client = createClient(
+  'https://nkdwibxouxtdkpxheqht.supabase.co',
+  'sb_publishable_GYfvUGJX-LaNyTCZJEASSA_RgUMfBLg',
+  {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false
+    }
+  }
+);
+
+const get = id => document.getElementById(id);
+
+function show(message, success = true) {
+  get('result').style.color =
+    success ? '#55dd88' : '#ff6666';
+  get('result').textContent = message;
 }
-</script>
 
+async function verifyAdmin() {
+  const { data, error } =
+    await client.rpc('is_super_admin');
+
+  if (error || data !== true) {
+    throw new Error('صلاحية المدير غير متاحة');
+  }
+}
+
+get('loginForm').onsubmit = async event => {
+  event.preventDefault();
+  get('loginButton').disabled = true;
+  show('جاري التحقق من الحساب...');
+
+  try {
+    const { error } =
+      await client.auth.signInWithPassword({
+        email: get('email').value.trim(),
+        password: get('password').value
+      });
+
+    get('password').value = '';
+
+    if (error) {
+      throw new Error('تعذر تسجيل الدخول');
+    }
+
+    await verifyAdmin();
+
+    get('loginForm').hidden = true;
+    get('controls').hidden = false;
+
+    show(
+      'تم الاتصال بقاعدة البيانات بنجاح\n' +
+      'تم التحقق من صلاحية المدير'
+    );
+
+  } catch (error) {
+    get('password').value = '';
+    await client.auth.signOut();
+    show(error.message, false);
+  } finally {
+    get('loginButton').disabled = false;
+  }
+};
+
+get('routeButton').onclick = async () => {
+  get('routeButton').disabled = true;
+  show('جاري اختبار خدمة الخرائط...');
+
+  try {
+    await verifyAdmin();
+
+    const { data, error } =
+      await client.functions.invoke(
+        'swift-action',
+        {
+          body: {
+            start: [39.6111, 24.4672],
+            end: [39.6450, 24.5500]
+          }
+        }
+      );
+
+    if (error) {
+      const status = error.context?.status;
+      throw new Error(
+        'فشل اختبار الخرائط: ' +
+        (status || error.message)
+      );
+    }
+
+    if (!data || data.error) {
+      throw new Error('لم تصل نتيجة مسار صالحة');
+    }
+
+    const fields = Object.entries(data)
+      .filter(([key, value]) =>
+        /^(distance|duration|km|minutes)(_|$|[A-Z])/i.test(key)
+        && typeof value === 'number'
+        && Number.isFinite(value)
+      );
+
+    if (!fields.length) {
+      show('وصل رد من الخادم، لكن صيغة المسافة والمدة تحتاج مراجعة', false);
+      return;
+    }
+
+    show(
+      'وصلت نتيجة من خدمة الخرائط:\n' +
+      fields.map(([key, value]) =>
+        key + ': ' + value
+      ).join('\n')
+    );
+
+  } catch (error) {
+    show(error.message, false);
+  } finally {
+    get('routeButton').disabled = false;
+  }
+};
+
+get('logoutButton').onclick = async () => {
+  await client.auth.signOut();
+  get('controls').hidden = true;
+  get('loginForm').hidden = false;
+  show('تم تسجيل الخروج');
+};
+</script>
 </body>
 </html>
+
