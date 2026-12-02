@@ -1,17 +1,55 @@
-BEGIN;
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FAST AI</title>
+<style>
+body {
+  background: #101010;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+  padding: 30px;
+}
+h1 {
+  color: #ff7900;
+  font-size: 42px;
+}
+button {
+  background: #ff7900;
+  color: black;
+  padding: 16px;
+  border: none;
+  border-radius: 12px;
+  width: 100%;
+  font-size: 18px;
+  font-weight: bold;
+}
+#result {
+  margin-top: 25px;
+  color: #55dd88;
+}
+</style>
+</head>
+<body>
 
-SET LOCAL ROLE authenticated;
+<h1>FAST AI</h1>
+<h2>نظام النقل الذكي</h2>
+<p>واجهة الاختبار التقنية</p>
 
-SELECT set_config(
-  'request.jwt.claim.sub',
-  '00000000-0000-0000-0000-000000000001',
-  true
-);
+<button onclick="test()">
+اختبار تشغيل النظام
+</button>
 
-SELECT
-  public.is_super_admin() AS is_admin,
-  (SELECT count(*)
-   FROM public.fast_ai_pricing_config)
-   AS visible_rows;
+<p id="result"></p>
 
-ROLLBACK;
+<script>
+function test() {
+  document.getElementById("result").textContent =
+    "تم تشغيل واجهة الاختبار بنجاح";
+}
+</script>
+
+</body>
+</html>
